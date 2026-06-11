@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tic Tac Toe</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0d1117;
+      --surface:  #161b22;
+      --border:   #30363d;
+      --x-color:  #58a6ff;
+      --o-color:  #f0883e;
+      --win-glow: #3fb950;
+      --text:     #e6edf3;
+      --muted:    #8b949e;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2rem;
+      padding: 2rem;
+    }
+
+    header { text-align: center; }
+
+    h1 {
+      font-size: clamp(1.4rem, 4vw, 2rem);
+      font-weight: 800;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+    h1 span.x { color: var(--x-color); }
+    h1 span.o { color: var(--o-color); }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.75rem;
+      letter-spacing: 0.1em;
+      margin-top: 0.4rem;
+    }
+
+    #status {
+      font-size: 0.9rem;
+      letter-spacing: 0.08em;
+      min-height: 1.4em;
+      color: var(--muted);
+      transition: color 0.2s;
+    }
+    #status.x    { color: var(--x-color); }
+    #status.o    { color: var(--o-color); }
+    #status.win  { color: var(--win-glow); font-weight: 700; }
+    #status.draw { color: var(--muted); }
+
+    #board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--border);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 6px;
+      width: min(340px, 90vw);
+    }
+
+    .cell {
+      aspect-ratio: 1;
+      background: var(--surface);
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(2rem, 10vw, 3.5rem);
+      font-weight: 800;
+      transition: background 0.15s, transform 0.1s;
+      user-select: none;
+      position: relative;
+      overflow: hidden;
+    }
+    .cell:hover:not(.taken):not(.disabled) {
+      background: #1f2937;
+      transform: scale(1.03);
+    }
+    .cell.x { color: var(--x-color); }
+    .cell.o { color: var(--o-color); }
+    .cell.taken   { cursor: default; }
+    .cell.disabled { cursor: default; }
+
+    @keyframes winPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(63, 185, 80, 0.5); }
+      50%       { box-shadow: 0 0 18px 6px rgba(63, 185, 80, 0.35); }
+    }
+    .cell.winning {
+      background: #0d2818;
+      animation: winPulse 1.2s ease-in-out infinite;
+    }
+
+    @keyframes dropIn {
+      from { transform: scale(0.4) rotate(-8deg); opacity: 0; }
+      to   { transform: scale(1)   rotate(0deg);  opacity: 1; }
+    }
+    .cell .mark {
+      display: block;
+      animation: dropIn 0.18s cubic-bezier(0.34,1.56,0.64,1) forwards;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      width: min(340px, 90vw);
+    }
+    .mode-row { display: flex; gap: 8px; width: 100%; }
+
+    .mode-btn {
+      flex: 1;
+      padding: 0.5rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.07em;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+    .mode-btn.active {
+      border-color: var(--x-color);
+      color: var(--x-color);
+      background: rgba(88, 166, 255, 0.08);
+    }
+
+    #restart {
+      width: 100%;
+      padding: 0.65rem 1.5rem;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    #restart:hover { border-color: var(--x-color); color: var(--x-color); }
+
+    .score {
+      display: flex;
+      gap: 2rem;
+      font-size: 0.78rem;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+    }
+    .score-item span { display: block; text-align: center; }
+    .score-item .val {
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .score-item.x-score .val { color: var(--x-color); }
+    .score-item.o-score .val { color: var(--o-color); }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+    #thinking {
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      min-height: 1em;
+    }
+    #thinking.active { animation: blink 0.9s ease-in-out infinite; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1><span class="x">X</span> · <span class="o">O</span> · <span class="x">X</span></h1>
+  <p class="subtitle">Tic Tac Toe — AI Opponent</p>
+</header>
+
+<div id="status"></div>
+<div id="thinking">&nbsp;</div>
+
+<div id="board">
+  <div class="cell" data-i="0"></div>
+  <div class="cell" data-i="1"></div>
+  <div class="cell" data-i="2"></div>
+  <div class="cell" data-i="3"></div>
+  <div class="cell" data-i="4"></div>
+  <div class="cell" data-i="5"></div>
+  <div class="cell" data-i="6"></div>
+  <div class="cell" data-i="7"></div>
+  <div class="cell" data-i="8"></div>
+</div>
+
+<div class="controls">
+  <div class="mode-row">
+    <button class="mode-btn active" data-diff="easy">Easy</button>
+    <button class="mode-btn" data-diff="medium">Medium</button>
+    <button class="mode-btn" data-diff="hard">Hard</button>
+  </div>
+  <button id="restart">↺ New Game</button>
+</div>
+
+<div class="score">
+  <div class="score-item x-score">
+    <span>You (X)</span>
+    <span class="val" id="score-x">0</span>
+  </div>
+  <div class="score-item">
+    <span>Draws</span>
+    <span class="val" id="score-d">0</span>
+  </div>
+  <div class="score-item o-score">
+    <span>AI (O)</span>
+    <span class="val" id="score-o">0</span>
+  </div>
+</div>
+
+<script>
+  const WINS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  const cells       = document.querySelectorAll('.cell');
+  const statusEl    = document.getElementById('status');
+  const thinkingEl  = document.getElementById('thinking');
+  const scoreXEl    = document.getElementById('score-x');
+  const scoreOEl    = document.getElementById('score-o');
+  const scoreDEl    = document.getElementById('score-d');
+
+  let board, gameOver, difficulty, aiGoesFirst;
+  let scores = { x: 0, o: 0, d: 0 };
+
+  difficulty = 'easy';
+
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      difficulty = btn.dataset.diff;
+      resetGame();
+    });
+  });
+
+  document.getElementById('restart').addEventListener('click', resetGame);
+
+  cells.forEach(cell => {
+    cell.addEventListener('click', () => handleHumanMove(parseInt(cell.dataset.i)));
+  });
+
+  // ── Game flow ─────────────────────────────────────────────────────────────
+
+  function resetGame() {
+    board    = Array(9).fill(null);
+    gameOver = false;
+
+    cells.forEach(c => { c.className = 'cell'; c.innerHTML = ''; });
+    thinkingEl.textContent = '\u00a0';
+    thinkingEl.classList.remove('active');
+
+    // Randomly decide who goes first
+    aiGoesFirst = Math.random() < 0.5;
+
+    if (aiGoesFirst) {
+      lockBoard();
+      setStatus('AI goes first…', 'o');
+      thinkingEl.textContent = 'computing…';
+      thinkingEl.classList.add('active');
+      setTimeout(() => {
+        const ai = getAIMove();
+        place(ai, 'O');
+        thinkingEl.textContent = '\u00a0';
+        thinkingEl.classList.remove('active');
+        unlockBoard();
+        setStatus('Your turn — play X', 'x');
+      }, 400);
+    } else {
+      setStatus('You go first — play X', 'x');
+    }
+  }
+
+  function handleHumanMove(i) {
+    if (gameOver || board[i]) return;
+    place(i, 'X');
+    const result = checkResult();
+    if (result) return endGame(result);
+
+    lockBoard();
+    setStatus('AI is thinking…', '');
+    thinkingEl.textContent = 'computing…';
+    thinkingEl.classList.add('active');
+
+    setTimeout(() => {
+      const ai = getAIMove();
+      place(ai, 'O');
+      thinkingEl.textContent = '\u00a0';
+      thinkingEl.classList.remove('active');
+      unlockBoard();
+      const r2 = checkResult();
+      if (r2) return endGame(r2);
+      setStatus('Your turn — play X', 'x');
+    }, difficulty === 'hard' ? 350 : 200);
+  }
+
+  function place(i, player) {
+    board[i] = player;
+    const cell = cells[i];
+    cell.classList.add('taken', player.toLowerCase());
+    const mark = document.createElement('span');
+    mark.className = 'mark';
+    mark.textContent = player;
+    cell.appendChild(mark);
+  }
+
+  function setStatus(msg, cls) {
+    statusEl.textContent = msg;
+    statusEl.className = cls;
+  }
+
+  function lockBoard()   { cells.forEach(c => c.classList.add('disabled')); }
+  function unlockBoard() {
+    cells.forEach(c => {
+      if (!board[parseInt(c.dataset.i)]) c.classList.remove('disabled');
+    });
+  }
+
+  function checkResult() {
+    for (const [a,b,c] of WINS) {
+      if (board[a] && board[a] === board[b] && board[a] === board[c])
+        return { winner: board[a], line: [a,b,c] };
+    }
+    if (board.every(Boolean)) return { winner: null };
+    return null;
+  }
+
+  function endGame(result) {
+    gameOver = true;
+    lockBoard();
+    if (result.winner === 'X') {
+      result.line.forEach(i => cells[i].classList.add('winning'));
+      setStatus('You win! 🎉', 'win');
+      scores.x++; scoreXEl.textContent = scores.x;
+    } else if (result.winner === 'O') {
+      result.line.forEach(i => cells[i].classList.add('winning'));
+      setStatus('AI wins! 🤖', 'win');
+      scores.o++; scoreOEl.textContent = scores.o;
+    } else {
+      setStatus('Draw — well played.', 'draw');
+      scores.d++; scoreDEl.textContent = scores.d;
+    }
+  }
+
+  // ── AI Logic ──────────────────────────────────────────────────────────────
+
+  function getAIMove() {
+    const empty = board.map((v,i) => v ? null : i).filter(i => i !== null);
+    if (difficulty === 'easy') {
+      return Math.random() < 0.7 ? randomMove(empty) : bestMove();
+    } else if (difficulty === 'medium') {
+      return mediumMove(empty);
+    } else {
+      return bestMove();
+    }
+  }
+
+  function randomMove(empty) {
+    return empty[Math.floor(Math.random() * empty.length)];
+  }
+
+  function mediumMove(empty) {
+    for (const i of empty) {
+      board[i] = 'O';
+      if (checkResult()?.winner === 'O') { board[i] = null; return i; }
+      board[i] = null;
+    }
+    for (const i of empty) {
+      board[i] = 'X';
+      if (checkResult()?.winner === 'X') { board[i] = null; return i; }
+      board[i] = null;
+    }
+    return randomMove(empty);
+  }
+
+  function bestMove() {
+    let best = -Infinity, move = -1;
+    board.forEach((v, i) => {
+      if (!v) {
+        board[i] = 'O';
+        const score = minimax(board, 0, false, -Infinity, Infinity);
+        board[i] = null;
+        if (score > best) { best = score; move = i; }
+      }
+    });
+    return move;
+  }
+
+  function minimax(b, depth, isMax, alpha, beta) {
+    const res = checkResult();
+    if (res) {
+      if (res.winner === 'O') return 10 - depth;
+      if (res.winner === 'X') return depth - 10;
+      return 0;
+    }
+    if (isMax) {
+      let best = -Infinity;
+      b.forEach((v, i) => {
+        if (!v) {
+          b[i] = 'O';
+          best = Math.max(best, minimax(b, depth+1, false, alpha, beta));
+          b[i] = null;
+          alpha = Math.max(alpha, best);
+          if (beta <= alpha) return;
+        }
+      });
+      return best;
+    } else {
+      let best = Infinity;
+      b.forEach((v, i) => {
+        if (!v) {
+          b[i] = 'X';
+          best = Math.min(best, minimax(b, depth+1, true, alpha, beta));
+          b[i] = null;
+          beta = Math.min(beta, best);
+          if (beta <= alpha) return;
+        }
+      });
+      return best;
+    }
+  }
+
+  resetGame();
+</script>
+</body>
+</html>
